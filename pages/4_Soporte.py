@@ -9,7 +9,7 @@ st.set_page_config(
 st.title("Soporte CSC")
 st.caption("Accesos directos a reportes y a carga de soporte proactivo")
 
-st.subtitle("Reportes CSC - Soporte Proactivo")
+st.subheader("Reportes CSC - Soporte Proactivo")
 # =====================================================
 # ACCESO DIRECTO A CRACK DEL CAMPO
 # =====================================================
