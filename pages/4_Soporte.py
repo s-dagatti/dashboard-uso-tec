@@ -72,7 +72,17 @@ REPORTES_CONFIG = {
 # DISEÑO DEL DASHBOARD
 # =========================================================================
 
-st.title("Soporte CSC")
+col_icono, col_titulo = st.columns([1, 12])
+
+    with col_icono:
+        st.image(
+            "Soporte CSC.png",
+            width=80
+        )
+
+
+    with col_titulo:
+        st.title("Soporte CSC")
 
 st.header("Central de Aplicaciones e Instructivos")
 
