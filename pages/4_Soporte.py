@@ -74,7 +74,7 @@ REPORTES_CONFIG = {
 
 st.title("Soporte CSC")
 
-st.header("📚 Central de Aplicaciones e Instructivos")
+st.header("Central de Aplicaciones e Instructivos")
 
 st.markdown(
     "Catálogo de accesos rápidos a las herramientas de reportes de "
@@ -104,7 +104,7 @@ for nombre_reporte, info in REPORTES_CONFIG.items():
         # -----------------------------------------------------------------
 
         with col_titulo:
-            st.subheader(f"🟢 {nombre_reporte}")
+            st.subheader(f"{nombre_reporte}")
 
         # -----------------------------------------------------------------
         # BOTONES DEL REPORTE
@@ -164,7 +164,7 @@ for nombre_reporte, info in REPORTES_CONFIG.items():
 # ACCESO DIRECTO A SOPORTE PROACTIVO
 # =========================================================================
 
-st.subheader("Registro de Soporte Proactivo")
+st.header("Registro de Soporte Proactivo")
 
 st.caption(
     "Registro manual de todo soporte que no provenga de los reportes "
