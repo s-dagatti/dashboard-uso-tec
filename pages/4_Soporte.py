@@ -65,6 +65,17 @@ REPORTES_CONFIG = {
             "SmartFarm y los proyectos de Agronomy Analyzer."
         ),
     },
+
+    },
+
+    "Reporte 5: Calidad de Picado": {
+        "url_reporte": "https://picadorasjd.streamlit.app/",
+        "url_instructivo": "https://drive.google.com/file/d/1N0_i-VqWS32_EXWuGeq6SNfSfM380zYh/view?usp=drive_link",
+        "descripcion": (
+            "Evaluación de calidad de picado de acuerdo al sensado de constituyentes. "
+            "Desafío picadoras conectadas, enfocado en el cultivo de Alfalfa y Ensilado de maíz"
+        ),
+    },
 }
 
 
