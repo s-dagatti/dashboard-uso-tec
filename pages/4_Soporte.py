@@ -66,8 +66,6 @@ REPORTES_CONFIG = {
         ),
     },
 
-    },
-
     "Reporte 5: Calidad de Picado": {
         "url_reporte": "https://picadorasjd.streamlit.app/",
         "url_instructivo": "https://drive.google.com/file/d/1N0_i-VqWS32_EXWuGeq6SNfSfM380zYh/view?usp=drive_link",
