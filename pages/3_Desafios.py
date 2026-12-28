@@ -24,6 +24,19 @@ st.link_button(
 )
 
 # =====================================================
+# ACCESO DIRECTO A CRACK DEL CAMPO
+# =====================================================
+
+URL_CRACK_DE_PULVE = (
+    "https://crack-pulves.streamlit.app/"
+)
+
+st.link_button(
+    "💧 Ir al tablero Crack del Campo | Pulverizadoras",
+    URL_CRACK_DE_PULVE,
+)
+
+# =====================================================
 # ACCESO DIRECTO A SMARTFARM
 # =====================================================
 
