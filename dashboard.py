@@ -147,6 +147,25 @@ for c in ['Estado Licencia', 'estado licencia', 'Estado de Licencia', 'Estado de
         col_estado_licencia = c
         break
 
+# Estado de licencia calculado al abrir el tablero (sin modificar GitHub).
+# Se conserva la columna original solo en el CSV histórico.
+if col_licencia and col_fin_licencia:
+    nombres_lic = df_raw[col_licencia].fillna("").astype(str).str.strip()
+    hay_licencia = ~nombres_lic.str.lower().isin(["", "-", "nan", "none"])
+    fechas_vto = pd.to_datetime(
+        df_raw[col_fin_licencia].replace(["-", "---", ""], pd.NA),
+        format="%d/%m/%Y", errors="coerce"
+    ).dt.normalize()
+    hoy_licencia = pd.Timestamp.today().normalize()
+    estados_actuales = np.select(
+        [~hay_licencia, fechas_vto.isna(), fechas_vto.lt(hoy_licencia)],
+        ["No tiene", "Sin fecha de vencimiento", "Vencida"],
+        default="Vigente"
+    )
+    if col_estado_licencia is None:
+        col_estado_licencia = "Estado Licencia"
+    df_raw[col_estado_licencia] = estados_actuales
+
 # Identificación de pantallas aptas (versión >= 23.3)
 df_raw['es_valida'] = df_raw['Versión Software Monitor'].apply(es_version_valida)
 
@@ -420,9 +439,9 @@ with tab_autotrac:
 
         df_ultimos_datos = (
             df_filtrado_aptas.sort_values("Fecha_fin_dt")
-            .groupby("Número de serie de la máquina")[cols_ultimos]
-            .last()
-            .reset_index()
+            .drop_duplicates(subset=["Número de serie de la máquina"], keep="last")
+            [["Número de serie de la máquina"] + cols_ultimos]
+            .reset_index(drop=True)
         )
 
         group_cols = [
@@ -614,10 +633,8 @@ with tab_autotrac:
                     df_puk["Estado Licencia"].astype(str).str.lower().str.strip()
                 )
                 puk_activas = df_puk[estado_clean == "vigente"]
-                puk_vencidas = df_puk[
-                    (estado_clean.str.contains("vencid", na=False))
-                    | (estado_clean.str.contains("no tiene", na=False))
-                ]
+                puk_vencidas = df_puk[estado_clean.str.contains("vencid|no tiene", na=False)]
+                puk_sin_fecha = df_puk[estado_clean.eq("sin fecha de vencimiento")]
             else:
                 puk_activas = df_puk[df_puk["Fecha_venc_dt"] >= hoy]
                 puk_vencidas = df_puk[
@@ -1047,7 +1064,9 @@ with tab_autotrac:
             
                             cols_lic_meta = [c for c in [col_licencia, col_fin_licencia, col_estado_licencia] if c and c in df_ga.columns]
                             if cols_lic_meta and col_maq:
-                                df_lic_last = df_ga.sort_values("Fecha_fin_dt").groupby(col_maq)[cols_lic_meta].last().reset_index()
+                                df_lic_last = (df_ga.sort_values("Fecha_fin_dt")
+                                               .drop_duplicates(subset=[col_maq], keep="last")
+                                               [[col_maq] + cols_lic_meta].reset_index(drop=True))
                                 df_tabla_final = pd.merge(df_tabla_final, df_lic_last, on=col_maq, how="left")
             
                             df_tabla_final[f"{col_sel}_fmt"] = df_tabla_final[col_sel].apply(
