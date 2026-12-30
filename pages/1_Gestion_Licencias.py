@@ -992,42 +992,65 @@ with tab_renovaciones:
         componentes_renovados = 0
         dias_promedio = 0
 
-    # Componentes que vencieron alguna vez
+    # Tasa de cobertura de licencias activas en los últimos 12 meses.
+    # Denominador: antenas y pantallas identificadas en la última foto.
+    # Numerador: componentes de ese universo que figuran activos en alguna
+    # actualización de los últimos 12 meses, sin duplicar por licencia.
+    def clave_componente_valida(df):
+        clave = df["Clave Componente"].astype("string").str.strip()
+        serie = df["Serie Componente"].astype("string").str.strip()
+        clave = clave.mask(clave.isna() | clave.eq(""), serie)
+        return clave.mask(clave.isna() | clave.eq("") | clave.str.lower().isin(["nan", "none", "null"]))
 
-    componentes_vencidos = (
+    def es_antena_o_pantalla(df):
+        tipo = df["Tipo Componente"].fillna("").astype(str).str.lower()
+        return tipo.str.contains(r"monitor|pantalla|receptor|antena", regex=True)
 
-        df_renov[
-            df_renov["Estado Licencia"]
-            .isin(
-                [
-                    "Vencida",
-                    "Vence en 30 días",
-                    "Vence en 60 días",
-                    "Vence en 90 días"
-                ]
+    # La foto actual usa los mismos filtros de sucursal, organización,
+    # máquina y licencia que el tablero; no se excluyen componentes por estado.
+    inventario = foto_actual.copy()
+    if excluir_conci:
+        inventario = inventario[~inventario["Organización"].fillna("").astype(str).str.upper().str.contains("CONCI", na=False)]
+    for columna, valores in [
+        ("Sucursal", filtro_sucursal),
+        ("Organización", filtro_organizacion),
+        ("Tipo Máquina", filtro_tipo_maquina),
+        ("Modelo Máquina", filtro_modelo),
+        ("Licencia Normalizada", filtro_licencia),
+    ]:
+        if valores:
+            inventario = inventario[inventario[columna].isin(valores)]
+    inventario = inventario[es_antena_o_pantalla(inventario)].copy()
+    inventario["_id_componente"] = clave_componente_valida(inventario)
+    ids_inventario = set(inventario["_id_componente"].dropna().astype(str))
+    total_componentes = len(ids_inventario)
+
+    historial_12m = df_renov.copy()
+    historial_12m["Fecha de Actualización"] = pd.to_datetime(
+        historial_12m["Fecha de Actualización"], format="mixed", errors="coerce"
+    )
+    fecha_corte = pd.Timestamp(fecha_actualizacion).normalize() if pd.notna(fecha_actualizacion) else pd.NaT
+    if pd.notna(fecha_corte):
+        fecha_inicio_ventana = fecha_corte - pd.DateOffset(months=12)
+        historial_12m = historial_12m[
+            historial_12m["Fecha de Actualización"].between(
+                fecha_inicio_ventana, fecha_corte, inclusive="both"
             )
-        ]["Clave Componente"]
-
-        .nunique()
-
+        ]
+    else:
+        historial_12m = historial_12m.iloc[0:0]
+    historial_12m = historial_12m[es_antena_o_pantalla(historial_12m)].copy()
+    historial_12m["_id_componente"] = clave_componente_valida(historial_12m)
+    ids_activos = set(
+        historial_12m.loc[
+            historial_12m["Estado Licencia"].isin(ESTADOS_ACTIVOS), "_id_componente"
+        ].dropna().astype(str)
     )
-
+    componentes_con_licencia_activa = len(ids_inventario & ids_activos)
     tasa_renovacion = (
-
-        componentes_renovados
-
-        /
-
-        componentes_vencidos
-
-        * 100
-
-        if componentes_vencidos > 0
-
-        else 0
-
+        100 * componentes_con_licencia_activa / total_componentes
+        if total_componentes else 0.0
     )
-
     k1, k2, k3 = st.columns(3)
 
     k1.metric(
@@ -1044,6 +1067,16 @@ with tab_renovaciones:
         "Días Promedio",
         f"{dias_promedio:.0f}"
     )
+    st.caption(
+        f"Cobertura de licencias activas (últimos 12 meses): "
+        f"{componentes_con_licencia_activa:,} de {total_componentes:,} "
+        f"antenas y pantallas identificadas en la última foto. "
+        f"Período: {fecha_inicio_ventana:%d/%m/%Y} a {fecha_corte:%d/%m/%Y}."
+        if pd.notna(fecha_corte) else "No hay fecha de actualización válida."
+    )
+    if inventario["_id_componente"].isna().any():
+        st.caption("Nota: se excluyen del denominador los componentes sin identificador ni serie.")
+
 
     # -----------------------------------------
     # HISTÓRICO
@@ -1053,46 +1086,32 @@ with tab_renovaciones:
     st.subheader("Renovaciones por Mes")
 
     if not df_renovadas.empty:
-
         df_mes = (
-
             df_renovadas
-
-            .assign(
-                Mes=lambda x:
-                x["Fecha Renovación"]
-                .dt.to_period("M")
-                .astype(str)
-            )
-
-            .groupby("Mes")
+            .assign(Mes=lambda x: x["Fecha Renovación"].dt.to_period("M").astype(str))
+            .groupby(["Mes", "Licencia"], dropna=False)
             .size()
-
-            .reset_index(
-                name="Renovaciones"
-            )
-
+            .reset_index(name="Renovaciones")
         )
-
+        df_mes["Licencia"] = df_mes["Licencia"].fillna("Sin identificar")
         fig_mes = px.bar(
-
             df_mes,
-
             x="Mes",
-
             y="Renovaciones",
-
+            color="Licencia",
+            barmode="stack",
             text_auto=True,
-
-            title="Renovaciones por Mes"
-
+            title="Renovaciones por mes y tipo de licencia",
+            labels={"Mes": "Mes de renovación", "Renovaciones": "Cantidad de renovaciones", "Licencia": "Licencia"},
         )
-
-        st.plotly_chart(
-            fig_mes,
-            use_container_width=True
+        fig_mes.update_layout(
+            xaxis={"type": "category"},
+            legend_title_text="Licencia",
+            hovermode="x unified",
         )
-
+        st.plotly_chart(fig_mes, use_container_width=True)
+    else:
+        st.info("No se detectaron renovaciones para los filtros seleccionados.")
     # -----------------------------------------
     # TABLA
     # -----------------------------------------
